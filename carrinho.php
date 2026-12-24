@@ -12,31 +12,23 @@ $sessao = $_SESSION['sessao_usuario'] ?? session_id();
 | ITENS DO CARRINHO (MODELO NOVO)
 |--------------------------------------------------------------------------
 */
-$stmtItens = $pdo->prepare("
-    SELECT 
-        ct.id,
-        ct.tipo,
-        ct.id_item,
-        ct.produto_pai_id,
-        ct.quantidade,
-        ct.valor_item,
-        ct.valor_total,
-        p.nome      AS nome_produto,
-        v.descricao AS nome_variacao,
-        a.nome      AS nome_adicional,
-        i.nome      AS nome_ingrediente
-    FROM carrinho_temp ct
-    LEFT JOIN produtos p 
-        ON p.id = ct.id_item AND ct.tipo = 'produto'
-    LEFT JOIN variacoes v 
-        ON v.id = ct.id_item AND ct.tipo = 'variacao'
-    LEFT JOIN adicionais a 
-        ON a.id = ct.id_item AND ct.tipo = 'adicional'
-    LEFT JOIN ingredientes i 
-        ON i.id = ct.id_item AND ct.tipo = 'ingrediente'
-    WHERE ct.sessao = :sessao
-    ORDER BY ct.id ASC
-");
+$stmtItens = $pdo->prepare("SELECT ct.id,
+                                   ct.tipo,
+                                   ct.id_item,
+                                   ct.produto_pai_id,
+                                   ct.quantidade,
+                                   ct.valor_item,
+                                   ct.valor_total,
+                                   p.nome      AS nome_produto,
+                                   v.descricao AS nome_variacao,
+                                   a.nome      AS nome_adicional,
+                                   i.nome      AS nome_ingrediente
+                            FROM carrinho_temp ct
+                            LEFT JOIN produtos p ON p.id = ct.id_item AND ct.tipo = 'produto'
+                            LEFT JOIN variacoes v ON v.id = ct.id_item AND ct.tipo = 'variacao'
+                            LEFT JOIN adicionais a ON a.id = ct.id_item AND ct.tipo = 'adicional'
+                            LEFT JOIN ingredientes i ON i.id = ct.id_item AND ct.tipo = 'ingrediente'
+                            WHERE ct.sessao = :sessao ORDER BY ct.id ASC");
 $stmtItens->execute([':sessao' => $sessao]);
 $itens = $stmtItens->fetchAll(PDO::FETCH_ASSOC);
 
@@ -45,11 +37,7 @@ $itens = $stmtItens->fetchAll(PDO::FETCH_ASSOC);
 | TOTAL
 |--------------------------------------------------------------------------
 */
-$stmtTotal = $pdo->prepare("
-    SELECT COALESCE(SUM(valor_total),0)
-    FROM carrinho_temp
-    WHERE sessao = :sessao
-");
+$stmtTotal = $pdo->prepare("SELECT COALESCE(SUM(valor_total),0) FROM carrinho_temp WHERE sessao = :sessao");
 $stmtTotal->execute([':sessao' => $sessao]);
 $total  = (float) $stmtTotal->fetchColumn();
 $totalF = 'R$ ' . number_format($total, 2, ',', '.');

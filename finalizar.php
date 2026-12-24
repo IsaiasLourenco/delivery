@@ -32,7 +32,7 @@ try {
     |--------------------------------------------------------------------------
     */
     $stmtVenda = $pdo->prepare("INSERT INTO vendas (cliente, valor_compra, valor_pago, troco, data_pagamento, hora_pagamento, status_venda, pago)
-                                VALUES (:cliente, :valor_compra, 0, 0, CURDATE(), CURTIME(), 'Iniciado', 'Nao')");
+                                VALUES (:cliente, :valor_compra, 0, 0, CURDATE(), CURTIME(), 'aberta', 'Nao')");
 
     $stmtVenda->execute([
         ':cliente'      => $clienteId,
@@ -119,10 +119,7 @@ try {
     | LIMPA CARRINHO
     |--------------------------------------------------------------------------
     */
-    $stmtLimpa = $pdo->prepare("
-        DELETE FROM carrinho_temp
-        WHERE sessao = :sessao
-    ");
+    $stmtLimpa = $pdo->prepare("DELETE FROM carrinho_temp WHERE sessao = :sessao");
     $stmtLimpa->execute([':sessao' => $sessao]);
 
     $pdo->commit();

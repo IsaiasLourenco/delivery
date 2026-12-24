@@ -9,11 +9,7 @@ $sessao = $_SESSION['sessao_usuario'] ?? session_id();
 $_SESSION['sessao_usuario'] = $sessao;
 
 /* LIMPA STORAGE SE CARRINHO VAZIO */
-$stmtCheck = $pdo->prepare("
-    SELECT COUNT(*) 
-    FROM carrinho_temp 
-    WHERE sessao = :sessao
-");
+$stmtCheck = $pdo->prepare("SELECT COUNT(*) FROM carrinho_temp WHERE sessao = :sessao");
 $stmtCheck->execute([':sessao' => $sessao]);
 
 if ($stmtCheck->fetchColumn() == 0) {
@@ -27,11 +23,7 @@ if ($stmtCheck->fetchColumn() == 0) {
 $url  = $_GET['url']  ?? '';
 $item = $_GET['item'] ?? '';
 
-$stmt = $pdo->prepare("
-    SELECT * 
-    FROM produtos 
-    WHERE url = :url AND ativo = 'Sim'
-");
+$stmt = $pdo->prepare("SELECT * FROM produtos WHERE url = :url AND ativo = 'Sim'");
 $stmt->execute([':url' => $url]);
 $produto = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -44,11 +36,7 @@ $nome_produto = $produto['nome'];
 $valor_base   = (float)$produto['valor_venda'];
 
 /* VERIFICA SE TEM VARIAÇÃO */
-$stmtTemVar = $pdo->prepare("
-    SELECT COUNT(*) 
-    FROM variacoes 
-    WHERE produto = :produto AND ativo = 'Sim'
-");
+$stmtTemVar = $pdo->prepare("SELECT COUNT(*) FROM variacoes WHERE produto = :produto AND ativo = 'Sim'");
 $stmtTemVar->execute([':produto' => $id_produto]);
 $tem_variacao = $stmtTemVar->fetchColumn() > 0;
 
@@ -59,12 +47,7 @@ $valor_var     = 0;
 $id_variacao   = null;
 
 if ($item) {
-    $stmtVar = $pdo->prepare("
-        SELECT * 
-        FROM variacoes 
-        WHERE produto = :produto 
-          AND sigla = :sigla
-    ");
+    $stmtVar = $pdo->prepare("SELECT * FROM variacoes WHERE produto = :produto AND sigla = :sigla");
     $stmtVar->execute([
         ':produto' => $id_produto,
         ':sigla'   => $item
@@ -80,15 +63,8 @@ if ($item) {
 }
 
 /* GARANTE PRODUTO PAI PARA ESTE PRODUTO/SESSÃO */
-$stmtProdutoCarrinho = $pdo->prepare("
-    SELECT id 
-    FROM carrinho_temp
-    WHERE sessao = :sessao
-      AND tipo = 'produto'
-      AND id_item = :produto
-    ORDER BY id DESC
-    LIMIT 1
-");
+$stmtProdutoCarrinho = $pdo->prepare("SELECT id FROM carrinho_temp WHERE sessao = :sessao AND tipo = 'produto' AND id_item = :produto ORDER BY id DESC
+                                      LIMIT 1");
 $stmtProdutoCarrinho->execute([
     ':sessao'  => $sessao,
     ':produto' => $id_produto
@@ -99,16 +75,12 @@ $produto_pai_id = (int)$stmtProdutoCarrinho->fetchColumn();
 if ($produto_pai_id === 0) {
 
     // valor base do pai: se tiver variação selecionada, usa o valor da variação
-    $valor_pai = $tem_variacao && $id_variacao && $valor_var > 0 
-        ? $valor_var 
+    $valor_pai = $tem_variacao && $id_variacao && $valor_var > 0
+        ? $valor_var
         : $valor_base;
 
-    $insertProduto = $pdo->prepare("
-        INSERT INTO carrinho_temp
-        (sessao, tipo, id_item, produto_pai_id, quantidade, valor_item, valor_total)
-        VALUES
-        (:sessao, 'produto', :produto, NULL, 1, :valor_item, :valor_total)
-    ");
+    $insertProduto = $pdo->prepare("INSERT INTO carrinho_temp (sessao, tipo, id_item, produto_pai_id, quantidade, valor_item, valor_total)
+                                    VALUES (:sessao, 'produto', :produto, NULL, 1, :valor_item, :valor_total)");
 
     $insertProduto->execute([
         ':sessao'      => $sessao,
@@ -123,25 +95,15 @@ if ($produto_pai_id === 0) {
 /* SE TIVER VARIAÇÃO, GARANTE O REGISTRO DA VARIAÇÃO COMO FILHO (SEM VALOR) */
 if ($id_variacao) {
 
-    $checkVar = $pdo->prepare("
-        SELECT COUNT(*) 
-        FROM carrinho_temp
-        WHERE sessao = :sessao
-          AND tipo = 'variacao'
-          AND produto_pai_id = :pai
-    ");
+    $checkVar = $pdo->prepare("SELECT COUNT(*) FROM carrinho_temp WHERE sessao = :sessao AND tipo = 'variacao' AND produto_pai_id = :pai");
     $checkVar->execute([
         ':sessao' => $sessao,
         ':pai'    => $produto_pai_id
     ]);
 
     if ($checkVar->fetchColumn() == 0) {
-        $insertVar = $pdo->prepare("
-            INSERT INTO carrinho_temp 
-            (sessao, tipo, id_item, produto_pai_id, quantidade, valor_item, valor_total)
-            VALUES 
-            (:sessao, 'variacao', :variacao, :pai, 1, 0, 0)
-        ");
+        $insertVar = $pdo->prepare("INSERT INTO carrinho_temp (sessao, tipo, id_item, produto_pai_id, quantidade, valor_item, valor_total)
+                                    VALUES (:sessao, 'variacao', :variacao, :pai, 1, 0, 0)");
 
         $insertVar->execute([
             ':sessao'   => $sessao,
@@ -152,10 +114,7 @@ if ($id_variacao) {
 }
 
 /* TOTAL APENAS DO PRODUTO PAI + FILHOS */
-$stmtTotal = $pdo->prepare("SELECT COALESCE(SUM(valor_total),0)
-                            FROM carrinho_temp
-                            WHERE sessao = :sessao
-                            AND (id = :pai OR produto_pai_id = :pai)");
+$stmtTotal = $pdo->prepare("SELECT COALESCE(SUM(valor_total),0) FROM carrinho_temp WHERE sessao = :sessao AND (id = :pai OR produto_pai_id = :pai)");
 $stmtTotal->execute([
     ':sessao' => $sessao,
     ':pai'    => $produto_pai_id
@@ -209,12 +168,7 @@ $totalF = 'R$ ' . number_format($total, 2, ',', '.');
 
     <p class="subTitle">Adicionais</p>
     <?php
-    $ads = $pdo->prepare("
-        SELECT * 
-        FROM adicionais 
-        WHERE produto = :produto 
-          AND ativo = 'Sim'
-    ");
+    $ads = $pdo->prepare("SELECT * FROM adicionais WHERE produto = :produto AND ativo = 'Sim'");
     $ads->execute([':produto' => $id_produto]);
     foreach ($ads->fetchAll(PDO::FETCH_ASSOC) as $ad) {
     ?>
@@ -232,12 +186,7 @@ $totalF = 'R$ ' . number_format($total, 2, ',', '.');
 
     <p class="subTitle">Ingredientes</p>
     <?php
-    $ings = $pdo->prepare("
-        SELECT * 
-        FROM ingredientes 
-        WHERE produto = :produto 
-          AND ativo = 'Sim'
-    ");
+    $ings = $pdo->prepare("SELECT * FROM ingredientes WHERE produto = :produto AND ativo = 'Sim'");
     $ings->execute([':produto' => $id_produto]);
     foreach ($ings->fetchAll(PDO::FETCH_ASSOC) as $ing) {
     ?>

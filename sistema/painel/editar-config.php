@@ -108,8 +108,8 @@ if (@$_FILES['logo_rel']['name'] != "") {
     }
 }
 
-$query = $pdo->prepare("UPDATE config SET nome_sistema = :nome, 
-                                            email_sistema = :email, 
+$query = $pdo->prepare("UPDATE config SET nome_sistema = :nome,
+                                            email_sistema = :email,
                                             telefone_sistema = :telefone,
                                             telefone_fixo = :telefone_fixo,
                                             cnpj_sistema = :cnpj,
@@ -129,7 +129,7 @@ $query = $pdo->prepare("UPDATE config SET nome_sistema = :nome,
                                             estabelecimento_aberto = :estabelecimento_aberto,
                                             abertura = :abertura,
                                             fechamento = :fechamento,
-                                            texto_fechamento = :texto_fechamento,
+                                            texto_fecha_urg = :texto_fechamento,
                                             logotipo = '$logotipo',
                                             icone = '$icone',
                                             logo_rel = '$logo_rel',
@@ -138,8 +138,8 @@ $query = $pdo->prepare("UPDATE config SET nome_sistema = :nome,
                                             WHERE id = '$id'");
 $query->bindValue(":nome", "$nome");
 $query->bindValue(":email", "$email");
-$query->bindValue(":telefone", "$telefone"); 
-$query->bindValue(":telefone_fixo", "$telefone_fixo"); 
+$query->bindValue(":telefone", "$telefone");
+$query->bindValue(":telefone_fixo", "$telefone_fixo");
 $query->bindValue(":cnpj", "$cnpj");
 $query->bindValue(":cep", "$cep");
 $query->bindValue(":rua", "$rua");

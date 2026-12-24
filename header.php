@@ -1,4 +1,4 @@
-<?php 
+<?php
 require_once ('./sistema/conexao.php');
 $query_sistema = $pdo->query("SELECT * FROM config");
 $res_sistema = $query_sistema->fetchAll(PDO::FETCH_ASSOC);
@@ -24,7 +24,7 @@ $previsao_entrega = $res_sistema[0]['previsao_entrega'];
 $aberto = $res_sistema[0]['estabelecimento_aberto'];
 $abertura = $res_sistema[0]['abertura'];
 $fechamento = $res_sistema[0]['fechamento'];
-$txt_fechamento = $res_sistema[0]['texto_fechamento'];
+$txt_fechamento = $res_sistema[0]['texto_fecha_urg'];
 $logo_sistema = $res_sistema[0]['logotipo'];
 $icone_sistema = $res_sistema[0]['icone'];
 $logo_rel = $res_sistema[0]['logo_rel'];

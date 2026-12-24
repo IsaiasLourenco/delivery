@@ -19,14 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($produto_pai_id > 0) {
 
-        $stmtUpdate = $pdo->prepare("
-            UPDATE carrinho_temp
-            SET quantidade = :quantidade,
-                observacao = :observacao
-            WHERE id = :id
-              AND sessao = :sessao
-              AND tipo = 'produto'
-        ");
+        $stmtUpdate = $pdo->prepare("UPDATE carrinho_temp SET quantidade = :quantidade, observacao = :observacao WHERE id = :id AND sessao = :sessao
+                                     AND tipo = 'produto'");
 
         $stmtUpdate->execute([
             ':quantidade' => $quantidade,
@@ -89,11 +83,7 @@ foreach ($itens as $item) {
 /**
  * TOTAL DO CARRINHO INTEIRO (TODOS OS ITENS DA SESSÃO)
  */
-$stmtTotalCarrinho = $pdo->prepare("
-    SELECT COALESCE(SUM(valor_total),0)
-    FROM carrinho_temp
-    WHERE sessao = :sessao
-");
+$stmtTotalCarrinho = $pdo->prepare("SELECT COALESCE(SUM(valor_total),0) FROM carrinho_temp WHERE sessao = :sessao");
 $stmtTotalCarrinho->execute([
     ':sessao' => $sessao
 ]);
@@ -183,7 +173,7 @@ $totalCarrinhoSemItemJs = $totalCarrinho - $totalItem;
             <p>Total <strong id="total"><?= $totalExibidoF ?></strong></p>
         </div>
 
-        <button type="button" class="btn btn-primary w-100 mg-t-2" onclick="abrirPopupCliente()">
+        <button type="button" class="btn btn-primary w-100 mg-t-2" onclick="verificarCliente()">
             Adicionar ao carrinho
         </button>
     </form>
@@ -332,7 +322,7 @@ $totalCarrinhoSemItemJs = $totalCarrinho - $totalItem;
     });
 
     function verificarCliente() {
-        fetch('verificar-cliente.php')
+        fetch('verificar-sessao-cliente.php')
             .then(res => res.json())
             .then(data => {
                 if (data.cliente_identificado) {

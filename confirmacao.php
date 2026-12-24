@@ -46,24 +46,44 @@ $cliente = $stmtCliente->fetch(PDO::FETCH_ASSOC);
 | ITENS DA VENDA
 |--------------------------------------------------------------------------
 */
-$stmtItens = $pdo->prepare("
-    SELECT *
-    FROM vendas_itens
-    WHERE venda_id = :venda
-");
+$stmtItens = $pdo->prepare("SELECT *FROM vendas_itens WHERE venda_id = :venda ORDER BY id ASC");
 $stmtItens->execute([':venda' => $venda['id']]);
 $itens = $stmtItens->fetchAll(PDO::FETCH_ASSOC);
+/*
+|--------------------------------------------------------------------------
+| MESCLA VARIAÇÕES AO PRODUTO PAI (SÓ EXIBIÇÃO)
+|--------------------------------------------------------------------------
+*/
+$linhas = [];
+foreach ($itens as $item) {
+
+    if ($item['item_tipo'] === 'variacao' && !empty($linhas)) {
+        $i = count($linhas) - 1;
+        $stmtVar = $pdo->prepare("SELECT descricao FROM variacoes WHERE id = :id");
+        $stmtVar->execute([':id' => $item['item_id']]);
+        $linhas[$i]['variacao'] = $stmtVar->fetchColumn() ?: null;
+        $linhas[$i]['valor_total'] = (float) $linhas[$i]['valor_total'] + (float) $item['valor_total'];
+        continue;
+    }
+
+    if ($item['item_tipo'] === 'produto') {
+        $stmtNome = $pdo->prepare("SELECT nome FROM produtos WHERE id = :id");
+    } else {
+        $stmtNome = $pdo->prepare("SELECT descricao FROM variacoes WHERE id = :id");
+    }
+    $stmtNome->execute([':id' => $item['item_id']]);
+
+    $item['nome'] = $stmtNome->fetchColumn() ?? 'Item';
+    $item['variacao'] = null;
+    $linhas[] = $item;
+}
 
 /*
 |--------------------------------------------------------------------------
 | PREPARAR CONSULTA DE OPÇÕES
 |--------------------------------------------------------------------------
 */
-$stmtOpcoes = $pdo->prepare("
-    SELECT *
-    FROM vendas_itens_opcoes
-    WHERE venda_item_id = :id
-");
+$stmtOpcoes = $pdo->prepare("SELECT * FROM vendas_itens_opcoes WHERE venda_item_id = :id");
 
 /*
 |--------------------------------------------------------------------------
@@ -116,33 +136,26 @@ $totalCompra = (float) $venda['valor_compra'];
                     </thead>
                     <tbody>
 
-                        <?php foreach ($itens as $item): ?>
+                        <?php foreach ($linhas as $item): ?>
 
                             <?php
-                            // Nome do item principal
-                            if ($item['item_tipo'] === 'produto') {
-                                $stmtNome = $pdo->prepare("SELECT nome FROM produtos WHERE id = :id");
-                            } else {
-                                $stmtNome = $pdo->prepare("SELECT descricao FROM variacoes WHERE id = :id");
-                            }
-                            $stmtNome->execute([':id' => $item['item_id']]);
-                            $nome = $stmtNome->fetchColumn() ?? 'Item';
-
-                            // Buscar adicionais / ingredientes
                             $stmtOpcoes->execute([':id' => $item['id']]);
                             $opcoes = $stmtOpcoes->fetchAll(PDO::FETCH_ASSOC);
                             ?>
 
                             <tr>
                                 <td>
-                                    <strong><?= htmlspecialchars($nome) ?></strong>
+                                    <strong><?= htmlspecialchars($item['nome']) ?></strong>
+
+                                    <?php if (!empty($item['variacao'])): ?>
+                                        <div style="font-size:13px; color:#777;"><?= htmlspecialchars($item['variacao']) ?>
+                                        </div>
+                                    <?php endif; ?>
 
                                     <?php if (!empty($opcoes)): ?>
                                         <ul style="margin:5px 0 0 15px; padding:0; list-style:disc;">
                                             <?php foreach ($opcoes as $op): ?>
-
                                                 <?php
-                                                // Nome da opção
                                                 if ($op['tipo'] === 'adicional') {
                                                     $stmtNomeOp = $pdo->prepare("SELECT nome FROM adicionais WHERE id = :id");
                                                 } else {
@@ -151,29 +164,33 @@ $totalCompra = (float) $venda['valor_compra'];
                                                 $stmtNomeOp->execute([':id' => $op['id_item']]);
                                                 $nomeOpcao = $stmtNomeOp->fetchColumn() ?? 'Opção';
                                                 ?>
-
                                                 <li style="font-size:13px;">
                                                     <?= $nomeOpcao ?> —
                                                     R$ <?= number_format($op['valor_total'], 2, ',', '.') ?>
                                                 </li>
-
                                             <?php endforeach; ?>
                                         </ul>
                                     <?php endif; ?>
                                 </td>
-
                                 <td><?= $item['quantidade'] ?></td>
-                                <td>R$ <?= number_format($item['valor_total'], 2, ',', '.') ?></td>
+                                <td>R$ <?= number_format((float) $item['valor_total'], 2, ',', '.') ?></td>
                             </tr>
 
                         <?php endforeach; ?>
 
                     </tbody>
+
                 </table>
 
-                <p class="text-right">
-                    <strong>Total:</strong> R$ <?= number_format($totalCompra, 2, ',', '.') ?>
+                <p class="text-right" id="linhaEntrega" style="display:none;">
+                    <strong>Entrega:</strong> R$ <span id="valorEntrega">0,00</span>
                 </p>
+
+                <p class="text-right">
+                    <strong>Total:</strong> R$ <span
+                        id="totalFinal"><?= number_format($totalCompra, 2, ',', '.') ?></span>
+                </p>
+
 
             </div>
         </div>
@@ -247,11 +264,28 @@ $totalCompra = (float) $venda['valor_compra'];
 <?php require_once 'footer.php'; ?>
 
 <script>
-    $('input[name="tipo_pedido"]').on('change', function() {
-        $('#boxEndereco').toggle(this.value === 'entrega');
+    const totalItens = <?= json_encode($totalCompra) ?>;
+    const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function atualizarTotal() {
+        const entrega = parseFloat($('#bairro').find(':selected').data('valor')) || 0;
+        $('#linhaEntrega').toggle(entrega > 0);
+        $('#valorEntrega').text(fmt(entrega));
+        $('#totalFinal').text(fmt(totalItens + entrega));
+    }
+
+    $('input[name="tipo_pedido"]').on('change', function () {
+        const isEntrega = this.value === 'entrega';
+        $('#boxEndereco').toggle(isEntrega);
+        if (!isEntrega) {
+            $('#bairro').val('');
+        }
+        atualizarTotal();
     });
 
-    $('input[name="pagamento"]').on('change', function() {
+    $('#bairro').on('change', atualizarTotal);
+
+    $('input[name="pagamento"]').on('change', function () {
         $('#trocoBox').toggle(this.value === 'dinheiro');
     });
 </script>
